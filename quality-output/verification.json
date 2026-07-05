@@ -1,0 +1,85 @@
+{
+  "proyecto": "wolverine-service",
+  "version": "0.0.1-SNAPSHOT",
+  "fecha": "2026-07-05",
+  "commit": "sin-git",
+  "tests": {
+    "comando": "./gradlew clean test jacocoTestReport",
+    "passed": 12,
+    "total": 12,
+    "coverage": 97.4,
+    "coverage_fuente": "build/reports/jacoco/test/jacocoTestReport.xml (LINE covered=75 missed=2 sobre 77; por clase, mínimo Espacio.java 81.82%, todas > 80%)"
+  },
+  "security": {
+    "fuente": "Semgrep CLI local v1.99.0 (--config=auto y --config=p/security-audit,p/owasp-top-ten,p/java) + grep de secretos + revisión manual de build.gradle y controladores. Nota: el Semgrep MCP configurado en .mcp.json no conectó por falta de SEMGREP_APP_TOKEN; se usó el CLI local como evidencia equivalente. Sin cambios en src/main desde la última pasada de seguridad.",
+    "critical": 0,
+    "high": 1,
+    "secrets": 0,
+    "hallazgos": [
+      {
+        "severidad": "high",
+        "regla": "manual-review: endpoint-sin-autenticacion",
+        "archivo": "src/main/java/org/ups/wolverine/adapter/in/web/DisponibilidadController.java",
+        "linea": 22,
+        "nota": "GET /api/v1/disponibilidad no requiere autenticación ni autorización; no hay spring-boot-starter-security ni ninguna clase SecurityConfig/WebSecurity/SecurityFilterChain en el proyecto (build.gradle). No bloquea el gate (no es critical) pero debe triagearse."
+      }
+    ]
+  },
+  "spec": "specs/001-disponibilidad-tiempo-real/spec.md",
+  "criteria": [
+    {
+      "id": "FR-001",
+      "fuente": "spec.md · FR-001 (vista única de disponibilidad)",
+      "status": "cumple",
+      "evidencia": "Escenario Cucumber 'Ver espacios ocupados y libres actualizados al momento presente' (DisponibilidadSteps.veLosEspaciosOcupadosYLosLibresActualizados) PASA."
+    },
+    {
+      "id": "FR-002",
+      "fuente": "spec.md · FR-002 (actualización < 5s)",
+      "status": "cumple",
+      "evidencia": "Escenario Cucumber 'Un espacio recién reservado se bloquea en menos de 5 segundos' (DisponibilidadSteps.elNuevoEspacioApareceBloqueadoEnMenosDe5Segundos) PASA: assertThat(segundosTranscurridos).isLessThan(5)."
+    },
+    {
+      "id": "FR-003",
+      "fuente": "spec.md · FR-003 (consolidación multicanal)",
+      "status": "cumple",
+      "evidencia": "Escenario Cucumber 'Reservas de distintos canales se muestran en una sola pantalla' con reservas WHATSAPP, INSTAGRAM y FORMULARIO_WEB (DisponibilidadSteps.todosLosEspaciosSeMuestranEnUnaSolaPantalla) PASA."
+    },
+    {
+      "id": "FR-004",
+      "fuente": "spec.md · FR-004 (identificar libre/ocupado sin navegar)",
+      "status": "cumple",
+      "evidencia": "Mismo escenario que FR-001: el campo 'estado' por espacio se lee directamente de la respuesta de /disponibilidad, sin otra pantalla ni endpoint adicional."
+    },
+    {
+      "id": "FR-005",
+      "fuente": "spec.md · FR-005 (lectura sin caché, apta para sondeo)",
+      "status": "cumple",
+      "evidencia": "DisponibilidadRepositoryAdapter y ConsultarDisponibilidadUseCase no usan @Cacheable ni ningún mecanismo de caché (lectura directa a JPA en cada invocación); el escenario de FR-002 demuestra que cada GET refleja el estado más reciente sin datos obsoletos servidos desde caché."
+    },
+    {
+      "id": "FR-006",
+      "fuente": "spec.md · FR-006 (generadoEn verificable en cada respuesta)",
+      "status": "cumple",
+      "evidencia": "Escenario Cucumber 'La respuesta incluye un momento de generación verificable' (DisponibilidadSteps.laRespuestaIncluyeUnMomentoDeGeneracionValidoYReciente) PASA: verifica que el JSON de /disponibilidad tiene 'generadoEn' y que es posterior o igual al momento previo a la consulta y anterior o igual a 'ahora'."
+    },
+    {
+      "id": "EDGE-concurrencia",
+      "fuente": "spec.md · Edge Cases (reservas casi simultáneas sobre el mismo espacio)",
+      "status": "cumple",
+      "evidencia": "Test DisponibilidadRepositoryAdapterIT.dosConfirmacionesCasiSimultaneasSobreElMismoEspacioNoProducenEstadoContradictorio PASA: dos hilos confirman reservas casi simultáneas sobre el mismo espacio (sincronizados con CountDownLatch) y se verifica un único estado final consistente (OCUPADO, sin duplicados)."
+    },
+    {
+      "id": "EDGE-canal-con-latencia",
+      "fuente": "spec.md · Edge Cases (canal no entrega confirmación a tiempo)",
+      "status": "cumple",
+      "evidencia": "Nuevo escenario Cucumber 'Una confirmación que no llega a tiempo no bloquea el último estado conocido del resto' (DisponibilidadSteps.laVistaRespondeSinErrorMostrandoElUltimoEstadoConocidoDeCadaEspacio) PASA: con un espacio con reserva confirmada y otro cuya confirmación no llegó a tiempo, la vista responde sin error mostrando el último estado conocido de cada uno (OCUPADO / LIBRE) sin bloquear la visualización del resto."
+    },
+    {
+      "id": "EDGE-sin-reservas-activas",
+      "fuente": "spec.md · Edge Cases (sin reservas activas para el período consultado)",
+      "status": "cumple",
+      "evidencia": "Escenario Cucumber 'Espacios existentes sin ninguna reserva se muestran todos libres sin error' (DisponibilidadSteps.todosLosEspaciosAparecenLibresSinErrores) PASA: espacios existentes sin reservas confirmadas aparecen todos como LIBRE, sin error."
+    }
+  ]
+}

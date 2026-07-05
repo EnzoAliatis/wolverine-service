@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: wolverine-service
+
+server:
+  servlet:
+    context-path: /api/v1

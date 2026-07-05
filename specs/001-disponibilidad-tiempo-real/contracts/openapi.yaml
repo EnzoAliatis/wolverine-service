@@ -1,0 +1,94 @@
+openapi: 3.0.3
+info:
+  title: Wolverine Service - Disponibilidad API
+  description: >
+    Contrato API First para la vista unificada de disponibilidad en tiempo real (US-01).
+    Expone el estado consolidado (libre/ocupado) de todos los espacios/turnos del negocio,
+    a partir de las reservas confirmadas provenientes de cualquier canal de origen.
+  version: 1.0.0
+servers:
+  - url: /api/v1
+paths:
+  /disponibilidad:
+    get:
+      operationId: obtenerDisponibilidad
+      summary: Consultar el estado de disponibilidad de todos los espacios/turnos
+      description: >
+        Devuelve, en una sola respuesta, el estado actual (LIBRE/OCUPADO) de todos los
+        espacios/turnos del negocio, calculado a partir de las reservas confirmadas vigentes,
+        sin distinguir su canal de origen (FR-001, FR-003, FR-004).
+      tags:
+        - Disponibilidad
+      responses:
+        "200":
+          description: Estado de disponibilidad obtenido correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VistaDisponibilidad"
+        "500":
+          description: Error inesperado del servidor.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    EstadoDisponibilidad:
+      type: string
+      enum:
+        - LIBRE
+        - OCUPADO
+      description: Estado de ocupación de un espacio/turno.
+    EspacioDisponibilidad:
+      type: object
+      required:
+        - espacioId
+        - nombre
+        - estado
+        - desde
+        - hasta
+      properties:
+        espacioId:
+          type: string
+          format: uuid
+          description: Identificador único del espacio/turno.
+        nombre:
+          type: string
+          description: Nombre visible del espacio/turno.
+          example: "Cancha 1"
+        estado:
+          $ref: "#/components/schemas/EstadoDisponibilidad"
+        desde:
+          type: string
+          format: date-time
+          description: Inicio del período que representa el espacio/turno.
+        hasta:
+          type: string
+          format: date-time
+          description: Fin del período que representa el espacio/turno.
+    VistaDisponibilidad:
+      type: object
+      required:
+        - espacios
+        - generadoEn
+      properties:
+        espacios:
+          type: array
+          items:
+            $ref: "#/components/schemas/EspacioDisponibilidad"
+          description: Estado de disponibilidad de todos los espacios/turnos del negocio.
+        generadoEn:
+          type: string
+          format: date-time
+          description: >
+            Momento en que se calculó la vista. Permite al cliente detectar datos potencialmente
+            desactualizados (Edge Case de pérdida de conectividad).
+    Error:
+      type: object
+      required:
+        - mensaje
+      properties:
+        mensaje:
+          type: string
+          description: Descripción legible del error ocurrido.
